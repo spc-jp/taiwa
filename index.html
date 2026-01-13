@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dialogue Map</title>
+    
+    <style>
+        /* --- Base & Reset --- */
+        :root {
+            --c-bg: #FEFEFE;
+            --c-text: #020562;
+            --c-accent: #22AEC9;
+            --c-gray: #f3f4f6;
+            --c-border: rgba(2, 5, 98, 0.1);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            margin: 0; padding: 0;
+            background-color: var(--c-bg);
+            color: var(--c-text);
+            font-family: "Noto Sans JP", sans-serif;
+            font-size: 16px;
+            line-height: 1.6;
+            height: 100dvh; /* Mobile Viewport Fix */
+            display: flex;
+            justify-content: center;
+            overflow: hidden; /* Prevent body scroll */
+        }
+
+        /* --- App Container --- */
+        #app {
+            width: 100%;
+            max-width: 480px;
+            height: 100%;
+            background: white;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* Header */
+        header {
+            height: 60px;
+            padding: 0 20px;
+            border-bottom: 1px solid var(--c-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+            background: rgba(255,255,255,0.95);
+        }
+        .h-title { font-weight: 700; font-size: 18px; }
+        .h-progress { width: 100px; text-align: right; }
+        .p-text { font-size: 11px; margin-bottom: 4px; display: block; }
+        .p-bar-bg { width: 100%; height: 6px; background: var(--c-gray); border-radius: 3px; overflow: hidden; }
+        .p-bar-fill { height: 100%; background: var(--c-accent); width: 0%; transition: width 0.3s; }
+
+        /* Scrollable Content */
+        #content {
+            flex: 1;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding-bottom: 40px; /* Space for footer */
+        }
+
+        /* Sections */
+        .view { display: none; padding: 24px; animation: fadeIn 0.3s ease-out; }
+        .view.active { display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Top View */
+        .top-hero { text-align: center; padding: 40px 0; }
+        .tag { color: var(--c-accent); font-size: 12px; font-weight: 700; letter-spacing: 0.1em; }
+        .hero-title { font-size: 32px; margin: 16px 0; line-height: 1.3; }
+        .intro-box { background: rgba(2,5,98,0.04); padding: 20px; border-radius: 8px; border-left: 4px solid var(--c-text); font-size: 14px; margin: 20px 0 40px; text-align: left; }
+
+        /* Question View */
+        .q-badge { background: rgba(34, 174, 201, 0.1); color: var(--c-accent); padding: 4px 12px; border-radius: 20px; font-weight: 700; font-size: 14px; display: inline-block; margin-bottom: 16px; }
+        .q-text { font-size: 20px; font-weight: 700; margin-bottom: 24px; line-height: 1.5; }
+        .q-hint { background: var(--c-gray); padding: 16px; border-radius: 8px; font-size: 13px; color: rgba(2,5,98,0.7); margin-bottom: 24px; }
+        
+        /* Inputs */
+        .mode-toggle { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; }
+        .switch { width: 40px; height: 22px; background: #ddd; border-radius: 22px; position: relative; transition: 0.3s; }
+        .switch.on { background: var(--c-accent); }
+        .switch-dot { width: 16px; height: 16px; background: white; border-radius: 50%; position: absolute; top: 3px; left: 3px; transition: 0.3s; box-shadow: 0 1px 2px rgba(0,0,0,0.2); }
+        .switch.on .switch-dot { transform: translateX(18px); }
+
+        input, textarea {
+            width: 100%; padding: 16px; border: 2px solid var(--c-border); border-radius: 12px;
+            font-size: 16px; font-family: inherit; outline: none; appearance: none;
+            background: white; color: var(--c-text);
+        }
+        input:focus, textarea:focus { border-color: var(--c-accent); }
+        textarea { height: 160px; resize: none; line-height: 1.7; }
+        .hide { display: none !important; }
+
+        /* Inline Button (Important for Mobile) */
+        .inline-actions { margin-top: 24px; }
+
+        /* Buttons */
+        .btn {
+            display: flex; justify-content: center; align-items: center; width: 100%;
+            padding: 16px; border-radius: 12px; font-weight: 700; font-size: 16px;
+            border: none; cursor: pointer; text-decoration: none; user-select: none;
+            margin-bottom: 12px;
+        }
+        .btn-main { background: var(--c-accent); color: white; box-shadow: 0 4px 6px rgba(34, 174, 201, 0.2); }
+        .btn-main:active { opacity: 0.8; transform: scale(0.98); }
+        .btn-sub { background: white; border: 2px solid var(--c-accent); color: var(--c-accent); }
+        .btn-text { background: transparent; color: #888; font-size: 14px; padding: 8px; }
+        
+        /* Footer (Navigation) */
+        footer {
+            padding: 12px 20px; padding-bottom: max(12px, env(safe-area-inset-bottom));
+            border-top: 1px solid var(--c-border); background: rgba(255,255,255,0.98);
+            display: flex; gap: 12px; flex-shrink: 0;
+        }
+        .f-btn-back { width: auto; padding: 0 20px; background: #f0f0f0; color: #666; font-size: 14px; }
+        .f-btn-next { flex: 1; }
+
+        /* Summary */
+        .summary-card { background: var(--c-text); color: white; padding: 24px; border-radius: 12px; margin-bottom: 24px; }
+        .ans-card { background: white; border: 1px solid var(--c-border); padding: 16px; border-radius: 12px; margin-bottom: 12px; }
+        .ans-q { font-size: 12px; font-weight: 700; color: var(--c-accent); margin-bottom: 4px; }
+        .ans-a { font-size: 14px; white-space: pre-wrap; }
+
+        /* Utilities */
+        @media print {
+            body { height: auto; overflow: visible; }
+            header, footer, .no-print { display: none; }
+            .view { display: block !important; }
+            .summary-card { color: black; border: 1px solid black; background: none; }
+        }
+        #toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #333; color: white; padding: 8px 16px; border-radius: 20px; font-size: 12px; opacity: 0; pointer-events: none; transition: 0.3s; }
+        #toast.show { opacity: 1; }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <!-- Header -->
+    <header id="header" style="visibility: hidden;">
+        <div class="h-title">Dialogue Map</div>
+        <div class="h-progress">
+            <span class="p-text">Step <span id="step-num">1</span>/7</span>
+            <div class="p-bar-bg"><div id="step-bar" class="p-bar-fill"></div></div>
+        </div>
+    </header>
+
+    <!-- Scroll Content -->
+    <div id="content">
+        
+        <!-- TOP SCREEN -->
+        <div id="view-0" class="view active">
+            <div class="top-hero">
+                <p class="tag">Self-Reflection Tool</p>
+                <h1 class="hero-title">対話を<br>“地図化”する</h1>
+                <p style="font-size: 14px; opacity: 0.6;">経営者のための7つの問い</p>
+            </div>
+            <div class="intro-box">
+                正解は不要です。<br>
+                今の頭の中にある「詰まり」を<br>
+                そのまま書き出すためのメモです。
+            </div>
+            <button class="btn btn-main" onclick="window.app.start()">はじめる</button>
+            <button id="btn-resume" class="btn btn-sub hide" onclick="window.app.resume()">続きから再開</button>
+            <div style="margin-top: 40px; font-size: 10px; text-align: center; opacity: 0.5;">
+                データは端末内にのみ保存されます<br>Ver 1.3
+            </div>
+        </div>
+
+        <!-- QUESTION SCREEN (Template) -->
+        <div id="view-q" class="view">
+            <span id="q-badge" class="q-badge">Q1</span>
+            <h2 id="q-text" class="q-text">質問文</h2>
+            <div class="q-hint">ヒント: <span id="q-hint-text">...</span></div>
+
+            <div class="mode-toggle" onclick="window.app.toggleMode()">
+                <span id="label-short" style="font-weight:bold">短文</span>
+                <div id="switch-ui" class="switch"><div class="switch-dot"></div></div>
+                <span id="label-long">メモ</span>
+            </div>
+
+            <!-- Inputs -->
+            <input type="text" id="in-short" placeholder="ここに入力..." oninput="window.app.save(this.value)">
+            <textarea id="in-long" class="hide" placeholder="思考のままに書き出してください..." oninput="window.app.save(this.value)"></textarea>
+
+            <!-- Inline Next Button (スマホでキーボードが出てても押しやすい位置) -->
+            <div class="inline-actions">
+                <button id="btn-inline-next" class="btn btn-main" onclick="window.app.next()">次へ</button>
+            </div>
+        </div>
+
+        <!-- SUMMARY SCREEN -->
+        <div id="view-result" class="view">
+            <h2 style="font-size: 22px; margin-bottom: 16px;">対話の記録</h2>
+            <div class="summary-card">
+                <div style="font-size: 10px; color: var(--c-accent); font-weight: 700; margin-bottom: 8px;">DIALOGUE SUMMARY</div>
+                <div id="ai-summary"></div>
+            </div>
+            <div id="list-container"></div>
+            
+            <div class="no-print" style="margin-top: 32px;">
+                <button class="btn btn-sub" onclick="window.app.copy()">テキストをコピー</button>
+                <button class="btn btn-text" onclick="window.print()">印刷 / PDF保存</button>
+                <button class="btn btn-text" style="color:#e53e3e" onclick="window.app.reset()">データを消去してトップへ</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Footer Nav -->
+    <footer id="footer" style="display: none;">
+        <button class="btn f-btn-back" onclick="window.app.prev()">戻る</button>
+        <button id="btn-footer-next" class="btn btn-main f-btn-next" onclick="window.app.next()">次へ</button>
+    </footer>
+</div>
+
+<div id="toast">コピーしました</div>
+
+<script>
+    // --- Data ---
+    const QUESTIONS = [
+        {id:1, text:"今いちばん「判断が止まる」のは、どの場面ですか？", hint:"例：新しい採用の最終面接、IT投資の決裁など"},
+        {id:2, text:"幹部（マネージャー）は、代表と同じ判断基準で動けていますか？", hint:"例：トラブル対応で「自分ならこうするのに」と思うことが多い"},
+        {id:3, text:"「任せたいのに任せきれていない」仕事は何ですか？", hint:"例：大口顧客のチェック、銀行対応など"},
+        {id:4, text:"巡回監査・面談・提案の質が「人によって違う」点はどこですか？", hint:"例：未来の話ができているか、試算表説明だけか"},
+        {id:5, text:"「特定の人がいないと回らない」業務は何ですか？", hint:"例：総務Aさんの給与計算、特殊な税務設定"},
+        {id:6, text:"今の事務所の強みを、1文で言うと何ですか？", hint:"例：医業特化で開業から承継まで支援できる点"},
+        {id:7, text:"来年に向けて、まず整えたいテーマを1つだけ挙げるなら？", hint:"例：採用教育の仕組化、製販分離の徹底"}
+    ];
+
+    // --- App Logic ---
+    window.app = {
+        step: 0, // 0:Top, 1-7:Q, 8:Result
+        data: {},
+        modes: {}, // 1-7: 'short'|'long'
+
+        init: function() {
+            // Load
+            try {
+                const save = localStorage.getItem('dm_v3');
+                if(save) {
+                    const parsed = JSON.parse(save);
+                    this.data = parsed.data || {};
+                    this.modes = parsed.modes || {};
+                    document.getElementById('btn-resume').classList.remove('hide');
+                }
+            } catch(e){}
+
+            // Enter key handler to blur (prevent submit/reload)
+            document.getElementById('in-short').addEventListener('keydown', function(e){
+                if(e.key === 'Enter' && !e.isComposing) {
+                    e.preventDefault();
+                    document.activeElement.blur(); // Close keyboard
+                    // Optional: window.app.next(); // 自動で進むのが嫌ならコメントアウト
+                }
+            });
+        },
+
+        start: function() {
+            if(Object.keys(this.data).length > 0 && !confirm("新しい入力を始めますか？（前回のデータは消えます）")) return;
+            this.data = {};
+            this.modes = {};
+            this.step = 1;
+            this.saveState();
+            this.render();
+        },
+
+        resume: function() {
+            // Find first empty
+            let next = 1;
+            for(let i=1; i<=7; i++) {
+                if(!this.data[i]) { next = i; break; }
+                if(i===7 && this.data[7]) next = 8;
+            }
+            this.step = next;
+            this.render();
+        },
+
+        save: function(val) {
+            if(this.step >= 1 && this.step <= 7) {
+                this.data[this.step] = val;
+                this.saveState();
+            }
+        },
+
+        saveState: function() {
+            localStorage.setItem('dm_v3', JSON.stringify({data:this.data, modes:this.modes}));
+        },
+
+        next: function() {
+            // Close keyboard forcefully
+            if(document.activeElement) document.activeElement.blur();
+
+            if(this.step < 8) {
+                this.step++;
+                this.render();
+                // Scroll top
+                document.getElementById('content').scrollTop = 0;
+            }
+        },
+
+        prev: function() {
+            if(this.step > 1) {
+                this.step--;
+                this.render();
+            } else {
+                this.step = 0;
+                this.render();
+            }
+        },
+
+        toggleMode: function() {
+            const current = this.modes[this.step] || 'short';
+            this.modes[this.step] = (current === 'short') ? 'long' : 'short';
+            this.saveState();
+            this.renderInputMode();
+        },
+
+        render: function() {
+            // UI Switch
+            document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+            const header = document.getElementById('header');
+            const footer = document.getElementById('footer');
+
+            if(this.step === 0) {
+                document.getElementById('view-0').classList.add('active');
+                header.style.visibility = 'hidden';
+                footer.style.display = 'none';
+            } 
+            else if(this.step >= 1 && this.step <= 7) {
+                document.getElementById('view-q').classList.add('active');
+                header.style.visibility = 'visible';
+                footer.style.display = 'flex';
+
+                // Setup Q
+                const q = QUESTIONS[this.step-1];
+                document.getElementById('step-num').innerText = this.step;
+                document.getElementById('step-bar').style.width = (this.step/7)*100 + "%";
+                document.getElementById('q-badge').innerText = "Q" + q.id;
+                document.getElementById('q-text').innerText = q.text;
+                document.getElementById('q-hint-text').innerText = q.hint;
+                
+                // Button Text
+                const btnText = (this.step === 7) ? "結果を見る" : "次へ";
+                document.getElementById('btn-footer-next').innerText = btnText;
+                document.getElementById('btn-inline-next').innerText = btnText;
+
+                // Inputs
+                this.renderInputMode();
+
+            } else {
+                document.getElementById('view-result').classList.add('active');
+                header.style.visibility = 'hidden';
+                footer.style.display = 'none';
+                this.renderResult();
+            }
+        },
+
+        renderInputMode: function() {
+            const mode = this.modes[this.step] || 'short';
+            const val = this.data[this.step] || '';
+            const short = document.getElementById('in-short');
+            const long = document.getElementById('in-long');
+            const sw = document.getElementById('switch-ui');
+            const lShort = document.getElementById('label-short');
+            const lLong = document.getElementById('label-long');
+
+            short.value = val;
+            long.value = val;
+
+            if(mode === 'short') {
+                short.classList.remove('hide');
+                long.classList.add('hide');
+                sw.classList.remove('on');
+                lShort.style.fontWeight = 'bold'; lLong.style.fontWeight = 'normal';
+            } else {
+                short.classList.add('hide');
+                long.classList.remove('hide');
+                sw.classList.add('on');
+                lShort.style.fontWeight = 'normal'; lLong.style.fontWeight = 'bold';
+            }
+        },
+
+        renderResult: function() {
+            const q7 = this.data[7] || "未定";
+            const q6 = this.data[6] || "";
+            const issues = [1,3,4,5].map(i => this.data[i]).filter(t=>t).map(t=>"・"+t.slice(0,15)+"...");
+
+            // Summary
+            let html = `<div style="font-size:18px; font-weight:700; line-height:1.4">${q7}</div>`;
+            if(q6) html += `<div style="margin-top:12px; font-size:12px; opacity:0.8">強み: ${q6}</div>`;
+            if(issues.length) html += `<div style="margin-top:12px; font-size:12px; opacity:0.8">課題:<br>${issues.join('<br>')}</div>`;
+            document.getElementById('ai-summary').innerHTML = html;
+
+            // List
+            const list = document.getElementById('list-container');
+            list.innerHTML = "";
+            QUESTIONS.forEach(q => {
+                const d = document.createElement('div');
+                d.className = 'ans-card';
+                d.innerHTML = `<div class="ans-q">Q${q.id} ${q.text}</div><div class="ans-a">${this.data[q.id]||"<span style='color:#ccc'>未入力</span>"}</div>`;
+                list.appendChild(d);
+            });
+        },
+
+        copy: function() {
+            let txt = `【Dialogue Map】\nテーマ: ${this.data[7]||""}\n\n`;
+            QUESTIONS.forEach(q => txt += `Q${q.id}. ${q.text}\nA. ${this.data[q.id]||""}\n\n`);
+            
+            const ta = document.createElement("textarea");
+            ta.value = txt;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            
+            const t = document.getElementById('toast');
+            t.classList.add('show');
+            setTimeout(()=>t.classList.remove('show'), 2000);
+        },
+
+        reset: function() {
+            if(confirm("データを完全に消去しますか？")) {
+                localStorage.removeItem('dm_v3');
+                location.reload();
+            }
+        }
+    };
+
+    // Start
+    window.app.init();
+</script>
+</body>
+</html>
